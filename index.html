@@ -230,10 +230,10 @@ if(!act.length){el.innerHTML='<div class="em">Лобби: сейчас акти�
 el.innerHTML="";act.forEach(x=>{let d=document.createElement("div");d.className="ri";d.innerHTML='<span>'+x.h+'</span><button class="jm" onclick="jn(\''+x.i+'\')">Играть</button>';el.appendChild(d)});
 }
 setInterval(()=>{if(document.getElementById("mn").style.display!=="none")ld(1)},5000);
-async function ul(aid,h,takeBotId){
+async function ul(aid,h,takeBotId,remId){
 try{
 let id=await gl(),r=await fetch(U+"/"+id+"/latest",{headers:{"X-Master-Key":K}}),j=await r.json();
-let rec=j.record||{r:[],tb:"",top:[]},rms=(rec.r||[]).filter(x=>(Date.now()-x.t)<18e5&&x.i!==bid);
+let rec=j.record||{r:[],tb:"",top:[]},delId=remId||bid,rms=(rec.r||[]).filter(x=>(Date.now()-x.t)<18e5&&x.i!==delId);
 if(aid)rms.unshift({i:aid,h:h,t:Date.now()});rec.r=rms;if(takeBotId)rec.tb=takeBotId;
 await fetch(U+"/"+id,{method:"PUT",headers:{"Content-Type":"application/json","X-Master-Key":K},body:JSON.stringify(rec)});
 }catch(e){}
@@ -261,11 +261,11 @@ oppSkin=(k%3===0)?SK_P[(k%4)+1].id:"";localStorage.setItem("tt_tb",bId);ul(null,
 isBot=0;bid=t;
 try{
 let r=await fetch(U+"/"+bid+"/latest",{headers:{"X-Master-Key":K}}),j=await r.json();if(!r.ok)throw new Error("Не найдено");
-let d=j.record;if(d.left)return alert("Комната закрыта!");if(d.b)return alert("Стол занят!");
+let d=j.record;if(d.left){await ul(null,null,null,bid);ld(0);return alert("Комната закрыта!")}if(d.b)return alert("Стол занят!");
 col="b";d.b=nk;d.bs=eqP;oppSkin=d.ws||"";oppNick=d.w||"Соперник";rm=d;over=0;chain=null;lastSnap="";wasMyTurn=0;
 mEnd=Date.now()+rnd(10,15)*60000;tEnd=Date.now()+rnd(30,40)*1000;d.me=mEnd;d.te=tEnd;d.aw=0;d.ab=0;
 await fetch(U+"/"+bid,{method:"PUT",headers:{"Content-Type":"application/json","X-Master-Key":K},body:JSON.stringify(d)});
-if(d.pub)await ul(null);su();
+if(d.pub)await ul(null,null,null,bid);su();
 }catch(e){alert("Ошибка: "+e.message)}
 }
 function su(){
@@ -279,10 +279,7 @@ else{sy();tm=setInterval(sy,2000)}
 function endTimeOut(msg){if(over)return;over=1;if(tm)clearInterval(tm);if(clk)clearInterval(clk);let s=document.getElementById("st");s.className="st end";s.innerText=msg;rn();setTimeout(ex,3000)}
 async function tick(){
 if(over)return;let now=Date.now();
-if(mEnd){
-let rem=Math.max(0,Math.ceil((mEnd-now)/1000)),mm=String(Math.floor(rem/60)).padStart(2,"0"),ss=String(rem%60).padStart(2,"0");
-document.getElementById("mtmr").innerText="⏱ "+mm+":"+ss;if(rem<=0){endTimeOut("Время матча вышло! Ничья.");return}
-}
+if(mEnd){let rem=Math.max(0,Math.ceil((mEnd-now)/1000)),mm=String(Math.floor(rem/60)).padStart(2,"0"),ss=String(rem%60).padStart(2,"0");document.getElementById("mtmr").innerText="⏱ "+mm+":"+ss;if(rem<=0){endTimeOut("Время матча вышло! Ничья.");return}}
 if((isBot||oppNick)&&tEnd){
 let tr=Math.max(0,Math.ceil((tEnd-now)/1000));document.getElementById("st").innerText=baseSt+" ("+tr+"с)";
 if(tr<=0){
@@ -302,28 +299,21 @@ fetch(U+"/"+bid,{method:"PUT",headers:{"Content-Type":"application/json","X-Mast
 }
 }
 function sendLeave(keep){
-if(!bid||!rm||over||isBot)return;over=1;rm.left=nk;
-try{fetch(U+"/"+bid,{method:"PUT",keepalive:!!keep,headers:{"Content-Type":"application/json","X-Master-Key":K},body:JSON.stringify(rm)})}catch(e){}
-if(pub&&col==="w"&&lid){try{fetch(U+"/"+lid+"/latest",{headers:{"X-Master-Key":K}}).then(r=>r.json()).then(j=>{let rec=j.record||{r:[],tb:"",top:[]};rec.r=(rec.r||[]).filter(x=>x.i!==bid);fetch(U+"/"+lid,{method:"PUT",keepalive:!!keep,headers:{"Content-Type":"application/json","X-Master-Key":K},body:JSON.stringify(rec)})})}catch(e){}}
+if(!bid||!rm||over||isBot)return;let oldId=bid;over=1;rm.left=nk;
+try{fetch(U+"/"+oldId,{method:"PUT",keepalive:!!keep,headers:{"Content-Type":"application/json","X-Master-Key":K},body:JSON.stringify(rm)})}catch(e){}
+if(pub&&col==="w"&&lid){try{fetch(U+"/"+lid+"/latest",{headers:{"X-Master-Key":K}}).then(r=>r.json()).then(j=>{let rec=j.record||{r:[],tb:"",top:[]};rec.r=(rec.r||[]).filter(x=>x.i!==oldId);fetch(U+"/"+lid,{method:"PUT",keepalive:!!keep,headers:{"Content-Type":"application/json","X-Master-Key":K},body:JSON.stringify(rec)})})}catch(e){}}
 }
 window.addEventListener("pagehide",()=>sendLeave(1));window.addEventListener("beforeunload",()=>sendLeave(1));
 async function ex(){
 if(tm)clearInterval(tm);if(clk)clearInterval(clk);
-if(!isBot&&bid&&rm&&!over){over=1;rm.left=nk;try{await fetch(U+"/"+bid,{method:"PUT",headers:{"Content-Type":"application/json","X-Master-Key":K},body:JSON.stringify(rm)})}catch(e){}}
-if(!isBot&&pub&&col==="w"&&bid)await ul(null);
+let oldId=bid,wasHost=(!isBot&&pub&&col==="w"&&oldId);
+if(!isBot&&oldId&&rm&&!over){over=1;rm.left=nk;try{await fetch(U+"/"+oldId,{method:"PUT",headers:{"Content-Type":"application/json","X-Master-Key":K},body:JSON.stringify(rm)})}catch(e){}}
+if(wasHost)await ul(null,null,null,oldId);
 bid="";rm=null;sel=null;chain=null;over=0;isBot=0;oppSkin="";oppNick="";lastSnap="";wasMyTurn=0;tEnd=0;document.getElementById("bc").innerText="Создать комнату";
 document.getElementById("gm").style.display="none";document.getElementById("mn").style.display="block";updUI();ld(0);
 }
-function finishWin(msg){
-if(over)return;over=1;if(tm)clearInterval(tm);if(clk)clearInterval(clk);
-let g=isBot?rnd(5,10):rnd(15,25);gems+=g;if(!isBot){wins++;saveWinTop(localStorage.getItem("tt_nick")||nk,wins)}
-updUI();snd(2);vib([40,40,80]);let s=document.getElementById("st");s.className="st";s.innerText=msg+" (+"+g+" 💎)";rn();setTimeout(ex,3000);
-}
-function finishLoss(msg){
-if(over)return;over=1;if(tm)clearInterval(tm);if(clk)clearInterval(clk);
-let g=isBot?rnd(1,2):rnd(3,15);gems=Math.max(0,gems-g);updUI();vib(150);
-let s=document.getElementById("st");s.className="st end";s.innerText=msg+" (-"+g+" 💎)";rn();setTimeout(ex,3000);
-}
+function finishWin(msg){if(over)return;over=1;if(tm)clearInterval(tm);if(clk)clearInterval(clk);let g=isBot?rnd(5,10):rnd(15,25);gems+=g;if(!isBot){wins++;saveWinTop(localStorage.getItem("tt_nick")||nk,wins)}updUI();snd(2);vib([40,40,80]);let s=document.getElementById("st");s.className="st";s.innerText=msg+" (+"+g+" 💎)";rn();setTimeout(ex,3000)}
+function finishLoss(msg){if(over)return;over=1;if(tm)clearInterval(tm);if(clk)clearInterval(clk);let g=isBot?rnd(1,2):rnd(3,15);gems=Math.max(0,gems-g);updUI();vib(150);let s=document.getElementById("st");s.className="st end";s.innerText=msg+" (-"+g+" 💎)";rn();setTimeout(ex,3000)}
 async function sy(){
 if(!bid||over||isBot)return;
 try{
