@@ -64,9 +64,18 @@ input{width:100%;padding:12px;border-radius:10px;border:1px solid #333;backgroun
 </div>
 <script>
 const K="$2a$10$HCiVfHbQ6Xos3ulpcq8UjObbt2UDTEKY04h2AuKpIjnT8TxZ0.Jdm",U="https://"+"api.jsonbin.io"+"/v3/b",D=[[-1,-1],[-1,1],[1,-1],[1,1]];
-let pub=1,bid="",col="",nk="",brd=[],trn="w",sel=null,lid="",tm=null,over=0,rm=null;
+const BN=["Артём","Димон","Макс_77","Лёха","Тимур","Влад_pro","Саня","Кирилл","Роман_V","Егор","Никита","Денис_99","Илья","Костя","Руслан"];
+let pub=1,bid="",col="",nk="",brd=[],trn="w",sel=null,lid="",tm=null,over=0,rm=null,isBot=0,bNick="";
 function sp(v){pub=v;document.getElementById("b1").className=v?"t a":"t";document.getElementById("b0").className=!v?"t a":"t"}
 function tp(){let e=document.getElementById("pb");e.style.display=e.style.display==="block"?"none":"block"}
+function botState(){
+let now=Date.now(),st=JSON.parse(localStorage.getItem("tt_bot")||"null");
+if(!st||now>=st.end){
+let nm=BN[Math.floor(Math.random()*BN.length)],off=(459+Math.floor(Math.random()*142))*1000;
+st={s:now,on:now+100000,end:now+100000+off,n:nm};localStorage.setItem("tt_bot",JSON.stringify(st));
+}
+return now<st.on?{show:1,n:st.n,left:Math.ceil((st.on-now)/1000)}:{show:0};
+}
 async function gl(){
 if(lid)return lid;let s=localStorage.getItem("tt_l");if(s){lid=s;return lid}
 let r=await fetch("https://"+"api.jsonbin.io"+"/v3/c/uncategorized/bins",{headers:{"X-Master-Key":K}}),l=await r.json();
@@ -75,14 +84,21 @@ let c=await fetch(U,{method:"POST",headers:{"Content-Type":"application/json","X
 lid=j.metadata.id;localStorage.setItem("tt_l",lid);return lid;
 }
 async function ld(){
-let el=document.getElementById("ll");el.innerHTML='<div class="em">Поиск...</div>';
+let el=document.getElementById("ll"),act=[];
 try{
 let id=await gl(),r=await fetch(U+"/"+id+"/latest",{headers:{"X-Master-Key":K}}),j=await r.json();
-let act=((j.record&&j.record.r)||[]).filter(x=>(Date.now()-x.t)<18e5);
+act=((j.record&&j.record.r)||[]).filter(x=>(Date.now()-x.t)<18e5);
+}catch(e){}
+let bs=botState();
+if(bs.show)act.push({i:"BOT_"+bs.n,h:bs.n,bot:1,left:bs.left});
 if(!act.length){el.innerHTML='<div class="em">Открытых столов пока нет</div>';return}
-el.innerHTML="";act.forEach(x=>{let d=document.createElement("div");d.className="ri";d.innerHTML='<span>'+x.h+'</span><button class="jm" onclick="jn(\''+x.i+'\')">Играть</button>';el.appendChild(d)});
-}catch(e){el.innerHTML='<div class="em">Нажмите «Обновить»</div>'}
+el.innerHTML="";act.forEach(x=>{
+let d=document.createElement("div");d.className="ri";
+d.innerHTML='<span>'+x.h+(x.bot?' <small style="color:#888">('+x.left+'с)</small>':'')+'</span><button class="jm" onclick="jn(\''+x.i+'\')">Играть</button>';
+el.appendChild(d);
+});
 }
+setInterval(()=>{if(document.getElementById("mn").style.display!=="none")ld()},5000);
 async function ul(aid,h){
 try{
 let id=await gl(),r=await fetch(U+"/"+id+"/latest",{headers:{"X-Master-Key":K}}),j=await r.json();
@@ -95,14 +111,20 @@ function ib(){let b=Array(8).fill(0).map(()=>Array(8).fill(""));for(let r=0;r<8;
 document.getElementById("bc").onclick=async function(){
 this.innerText="Создание...";
 try{
-nk=document.getElementById("nk").value.trim()||"Игрок 1";col="w";brd=ib();trn="w";over=0;
+nk=document.getElementById("nk").value.trim()||"Игрок 1";col="w";brd=ib();trn="w";over=0;isBot=0;
 rm={w:nk,b:"",board:brd,turn:"w",pub:pub,left:""};
 let r=await fetch(U,{method:"POST",headers:{"Content-Type":"application/json","X-Master-Key":K,"X-Bin-Private":"false"},body:JSON.stringify(rm)}),j=await r.json();
 if(!r.ok)throw new Error(j.message||"Ошибка");bid=j.metadata.id;if(pub)await ul(bid,nk);su();
 }catch(e){alert("Ошибка: "+e.message);this.innerText="Создать комнату"}
 };
 async function jn(tid){
-nk=document.getElementById("nk").value.trim()||"Игрок 2";bid=(tid||"").trim();if(!bid)return alert("Введите код!");
+nk=document.getElementById("nk").value.trim()||"Игрок 2";let t=(tid||"").trim();if(!t)return alert("Введите код!");
+if(t.startsWith("BOT_")){
+isBot=1;bNick=t.slice(4);bid="BOT";col="w";brd=ib();trn="w";over=0;
+let st=JSON.parse(localStorage.getItem("tt_bot")||"{}");st.on=0;localStorage.setItem("tt_bot",JSON.stringify(st));
+su();return;
+}
+isBot=0;bid=t;
 try{
 let r=await fetch(U+"/"+bid+"/latest",{headers:{"X-Master-Key":K}}),j=await r.json();if(!r.ok)throw new Error("Не найдено");
 let d=j.record;if(d.left)return alert("Комната закрыта!");if(d.b)return alert("Стол занят!");
@@ -111,9 +133,14 @@ await fetch(U+"/"+bid,{method:"PUT",headers:{"Content-Type":"application/json","
 if(d.pub)await ul(null);su();
 }catch(e){alert("Ошибка: "+e.message)}
 }
-function su(){document.getElementById("mn").style.display="none";document.getElementById("gm").style.display="block";document.getElementById("cd").innerText=pub?"ЛОББИ":bid;document.getElementById("st").className="st";sy();tm=setInterval(sy,2000)}
+function su(){
+document.getElementById("mn").style.display="none";document.getElementById("gm").style.display="block";
+document.getElementById("cd").innerText=isBot?"ЛОББИ":(pub?"ЛОББИ":bid);document.getElementById("st").className="st";
+if(isBot){document.getElementById("pl").innerText=nk+" vs "+bNick;document.getElementById("st").innerText="ВАШ ХОД";rn()}
+else{sy();tm=setInterval(sy,2000)}
+}
 function sendLeave(keep){
-if(!bid||!rm||over)return;over=1;rm.left=nk;
+if(!bid||!rm||over||isBot)return;over=1;rm.left=nk;
 try{fetch(U+"/"+bid,{method:"PUT",keepalive:!!keep,headers:{"Content-Type":"application/json","X-Master-Key":K},body:JSON.stringify(rm)})}catch(e){}
 if(pub&&col==="w"&&lid&&lid!==""){
 try{fetch(U+"/"+lid,{method:"PUT",keepalive:!!keep,headers:{"Content-Type":"application/json","X-Master-Key":K},body:JSON.stringify({r:[]})})}catch(e){}
@@ -123,13 +150,13 @@ window.addEventListener("pagehide",()=>sendLeave(1));
 window.addEventListener("beforeunload",()=>sendLeave(1));
 async function ex(){
 if(tm)clearInterval(tm);
-if(bid&&rm&&!over){over=1;rm.left=nk;try{await fetch(U+"/"+bid,{method:"PUT",headers:{"Content-Type":"application/json","X-Master-Key":K},body:JSON.stringify(rm)})}catch(e){}}
-if(pub&&col==="w"&&bid)await ul(null);
-bid="";rm=null;sel=null;over=0;document.getElementById("bc").innerText="Создать комнату";
+if(!isBot&&bid&&rm&&!over){over=1;rm.left=nk;try{await fetch(U+"/"+bid,{method:"PUT",headers:{"Content-Type":"application/json","X-Master-Key":K},body:JSON.stringify(rm)})}catch(e){}}
+if(!isBot&&pub&&col==="w"&&bid)await ul(null);
+bid="";rm=null;sel=null;over=0;isBot=0;document.getElementById("bc").innerText="Создать комнату";
 document.getElementById("gm").style.display="none";document.getElementById("mn").style.display="block";ld();
 }
 async function sy(){
-if(!bid||over)return;
+if(!bid||over||isBot)return;
 try{
 let r=await fetch(U+"/"+bid+"/latest",{headers:{"X-Master-Key":K}}),j=await r.json();if(!r.ok)return;
 let d=j.record;rm=d;brd=d.board;trn=d.turn;document.getElementById("pl").innerText=(d.w||"Белые")+" vs "+(d.b||"Ждём...");
@@ -138,19 +165,30 @@ if(d.left){over=1;if(tm)clearInterval(tm);st.className="st end";st.innerText="И
 st.innerText=!d.b?(d.pub?"Стол в лобби, ждём соперника...":"Нажми на код и отправь другу"):(trn===col?"ВАШ ХОД":"Ход соперника...");rn();
 }catch(e){}
 }
-function mv(r,c){
-let m=[],p=brd[r][c];if(!p)return m;let k=p==="W"||p==="B";
-for(let[dr,dc]of D){if(!k&&((col==="w"&&dr>0)||(col==="b"&&dr<0)))continue;let nr=r+dr,nc=c+dc;if(nr>=0&&nr<8&&nc>=0&&nc<8&&!brd[nr][nc])m.push({r:nr,c:nc})}
-for(let[dr,dc]of D){let mr=r+dr,mc=c+dc,jr=r+dr*2,jc=c+dc*2;if(jr>=0&&jr<8&&jc>=0&&jc<8&&!brd[jr][jc]){let mid=brd[mr][mc].toLowerCase();if(mid&&mid!==col)m.push({r:jr,c:jc,cap:[mr,mc]})}}
+function mv(r,c,side){
+let s=side||col,m=[],p=brd[r][c];if(!p)return m;let k=p==="W"||p==="B";
+for(let[dr,dc]of D){if(!k&&((s==="w"&&dr>0)||(s==="b"&&dr<0)))continue;let nr=r+dr,nc=c+dc;if(nr>=0&&nr<8&&nc>=0&&nc<8&&!brd[nr][nc])m.push({r:nr,c:nc})}
+for(let[dr,dc]of D){let mr=r+dr,mc=c+dc,jr=r+dr*2,jc=c+dc*2;if(jr>=0&&jr<8&&jc>=0&&jc<8&&!brd[jr][jc]){let mid=brd[mr][mc].toLowerCase();if(mid&&mid!==s)m.push({r:jr,c:jc,cap:[mr,mc]})}}
 return m;
 }
+function botMove(){
+if(over||!isBot||trn!=="b")return;
+let all=[];
+for(let r=0;r<8;r++)for(let c=0;c<8;c++)if(brd[r][c]&&brd[r][c].toLowerCase()==="b")mv(r,c,"b").forEach(m=>all.push({fr:r,fc:c,m:m}));
+if(!all.length){over=1;let st=document.getElementById("st");st.className="st";st.innerText="ПОБЕДА! У "+bNick+" нет ходов.";rn();return}
+let caps=all.filter(x=>x.m.cap),pick=(caps.length?caps:all)[Math.floor(Math.random()*(caps.length?caps.length:all.length))];
+let p=brd[pick.fr][pick.fc];brd[pick.fr][pick.fc]="";if(pick.m.cap)brd[pick.m.cap[0]][pick.m.cap[1]]="";
+if(pick.m.r===7)p="B";brd[pick.m.r][pick.m.c]=p;trn="w";
+document.getElementById("st").innerText="ВАШ ХОД";rn();
+}
 async function cc(r,c){
-if(over||turn!==col)return;let v=brd[r][c];if(v&&v.toLowerCase()===col){sel={r,c};rn();return}
+if(over||trn!==col)return;let v=brd[r][c];if(v&&v.toLowerCase()===col){sel={r,c};rn();return}
 if(sel){
 let m=mv(sel.r,sel.c).find(x=>x.r===r&&x.c===c);
 if(m){
 let p=brd[sel.r][sel.c];brd[sel.r][sel.c]="";if(m.cap)brd[m.cap[0]][m.cap[1]]="";
 if(col==="w"&&r===0)p="W";if(col==="b"&&r===7)p="B";brd[r][c]=p;sel=null;trn=col==="w"?"b":"w";rn();
+if(isBot){document.getElementById("st").innerText=bNick+" думает...";setTimeout(botMove,900);return}
 rm.board=brd;rm.turn=trn;
 await fetch(U+"/"+bid,{method:"PUT",headers:{"Content-Type":"application/json","X-Master-Key":K},body:JSON.stringify(rm)});
 }
