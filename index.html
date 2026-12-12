@@ -63,8 +63,8 @@ input{width:100%;padding:12px;border-radius:10px;border:1px solid #333;backgroun
 </div>
 <button class="b" id="bc">Создать комнату</button>
 <div class="lb">
-<div class="lh"><span>ЛОББИ</span><button class="rb" onclick="ld()">Обновить</button></div>
-<div id="ll"><div class="em">Лобби: сейчас активных нет</div></div>
+<div class="lh"><span>ЛОББИ</span><button class="rb" onclick="ld(0)">Обновить</button></div>
+<div id="ll"><div class="em">Загрузка...</div></div>
 </div>
 <div class="pt" onclick="tp()">Войти в частную комнату по коду</div>
 <div id="pb"><input id="ci" placeholder="Код комнаты"><button class="b sc" onclick="jn(document.getElementById('ci').value)">Войти по коду</button></div>
@@ -101,29 +101,35 @@ function buySkin(id,p){if(gems<p)return alert("Не хватает криста�
 function setSkin(id){eqSkin=id;localStorage.setItem("tt_sk",id);renderShop()}
 function sp(v){pub=v;document.getElementById("b1").className=v?"t a":"t";document.getElementById("b0").className=!v?"t a":"t"}
 function tp(){let e=document.getElementById("pb");e.style.display=e.style.display==="block"?"none":"block"}
-function botState(){
-let now=Date.now(),st=JSON.parse(localStorage.getItem("tt_bot")||"null");
-if(!st||now>=st.end){
-let nm=BN[Math.floor(Math.random()*BN.length)],off=(459+Math.floor(Math.random()*142))*1000;
-st={on:now+100000,end:now+100000+off,n:nm};localStorage.setItem("tt_bot",JSON.stringify(st));
+function botState(takenId){
+let now=Date.now(),t=1796000000000,k=0,loc=localStorage.getItem("tt_tb")||"";
+while(t<=now){
+let off=(459+((k*73+19)%142))*1000,end=t+100000+off;
+if(now<end){
+let id="BOT_"+k;
+return(now<t+100000&&takenId!==id&&loc!==id)?{show:1,id:id,n:BN[k%BN.length]}:{show:0};
 }
-return now<st.on?{show:1,n:st.n}:{show:0};
+t=end;k++;
+}
+return{show:0};
 }
 async function gl(){
 if(lid)return lid;let s=localStorage.getItem("tt_l");if(s){lid=s;return lid}
 let r=await fetch("https://"+"api.jsonbin.io"+"/v3/c/uncategorized/bins",{headers:{"X-Master-Key":K}}),l=await r.json();
 if(Array.isArray(l)){let f=l.find(x=>x.snippetMeta&&x.snippetMeta.name==="TT_LOBBY");if(f){lid=f.record;localStorage.setItem("tt_l",lid);return lid}}
-let c=await fetch(U,{method:"POST",headers:{"Content-Type":"application/json","X-Master-Key":K,"X-Bin-Name":"TT_LOBBY","X-Bin-Private":"false"},body:JSON.stringify({r:[]})}),j=await c.json();
+let c=await fetch(U,{method:"POST",headers:{"Content-Type":"application/json","X-Master-Key":K,"X-Bin-Name":"TT_LOBBY","X-Bin-Private":"false"},body:JSON.stringify({r:[],tb:""})}),j=await c.json();
 lid=j.metadata.id;localStorage.setItem("tt_l",lid);return lid;
 }
-async function ld(){
-let el=document.getElementById("ll"),act=[];
+async function ld(silent){
+let el=document.getElementById("ll"),act=[],tb="";
+if(!silent)el.innerHTML='<div class="em">Загрузка...</div>';
 try{
 let id=await gl(),r=await fetch(U+"/"+id+"/latest",{headers:{"X-Master-Key":K}}),j=await r.json();
 act=((j.record&&j.record.r)||[]).filter(x=>(Date.now()-x.t)<18e5);
+tb=(j.record&&j.record.tb)||"";
 }catch(e){}
-let bs=botState();
-if(bs.show)act.push({i:"BOT_"+bs.n,h:bs.n});
+let bs=botState(tb);
+if(bs.show)act.push({i:bs.id+"_"+bs.n,h:bs.n});
 if(!act.length){el.innerHTML='<div class="em">Лобби: сейчас активных нет</div>';return}
 el.innerHTML="";act.forEach(x=>{
 let d=document.createElement("div");d.className="ri";
@@ -131,13 +137,14 @@ d.innerHTML='<span>'+x.h+'</span><button class="jm" onclick="jn(\''+x.i+'\')">И
 el.appendChild(d);
 });
 }
-setInterval(()=>{if(document.getElementById("mn").style.display!=="none")ld()},5000);
-async function ul(aid,h){
+setInterval(()=>{if(document.getElementById("mn").style.display!=="none")ld(1)},5000);
+async function ul(aid,h,takeBotId){
 try{
 let id=await gl(),r=await fetch(U+"/"+id+"/latest",{headers:{"X-Master-Key":K}}),j=await r.json();
 let rms=((j.record&&j.record.r)||[]).filter(x=>(Date.now()-x.t)<18e5&&x.i!==bid);
+let tb=takeBotId||(j.record&&j.record.tb)||"";
 if(aid)rms.unshift({i:aid,h:h,t:Date.now()});
-await fetch(U+"/"+id,{method:"PUT",headers:{"Content-Type":"application/json","X-Master-Key":K},body:JSON.stringify({r:rms})});
+await fetch(U+"/"+id,{method:"PUT",headers:{"Content-Type":"application/json","X-Master-Key":K},body:JSON.stringify({r:rms,tb:tb})});
 }catch(e){}
 }
 function ib(){let b=Array(8).fill(0).map(()=>Array(8).fill(""));for(let r=0;r<8;r++)for(let c=0;c<8;c++)if((r+c)%2){if(r<3)b[r][c]="b";if(r>4)b[r][c]="w"}return b}
@@ -153,9 +160,9 @@ if(!r.ok)throw new Error(j.message||"Ошибка");bid=j.metadata.id;if(pub)awa
 async function jn(tid){
 nk=document.getElementById("nk").value.trim()||"Игрок 2";let t=(tid||"").trim();if(!t)return alert("Введите код!");
 if(t.startsWith("BOT_")){
-isBot=1;bNick=t.slice(4);bid="BOT";col="w";brd=ib();trn="w";over=0;
-let st=JSON.parse(localStorage.getItem("tt_bot")||"{}");st.on=0;localStorage.setItem("tt_bot",JSON.stringify(st));
-su();return;
+let pts=t.split("_"),bId=pts[0]+"_"+pts[1];
+isBot=1;bNick=pts.slice(2).join("_");bid="BOT";col="w";brd=ib();trn="w";over=0;
+localStorage.setItem("tt_tb",bId);ul(null,null,bId);su();return;
 }
 isBot=0;bid=t;
 try{
@@ -186,7 +193,7 @@ if(tm)clearInterval(tm);
 if(!isBot&&bid&&rm&&!over){over=1;rm.left=nk;try{await fetch(U+"/"+bid,{method:"PUT",headers:{"Content-Type":"application/json","X-Master-Key":K},body:JSON.stringify(rm)})}catch(e){}}
 if(!isBot&&pub&&col==="w"&&bid)await ul(null);
 bid="";rm=null;sel=null;over=0;isBot=0;document.getElementById("bc").innerText="Создать комнату";
-document.getElementById("gm").style.display="none";document.getElementById("mn").style.display="block";ld();
+document.getElementById("gm").style.display="none";document.getElementById("mn").style.display="block";ld(0);
 }
 function finishWin(msg){
 if(over)return;over=1;if(tm)clearInterval(tm);updGems(25);
@@ -269,7 +276,7 @@ let p=document.createElement("div");p.className=cls+(v==="W"||v==="B"?" k":"")+(
 el.appendChild(d);
 }
 }
-ld();
+ld(0);
 </script>
 </body>
 </html>
