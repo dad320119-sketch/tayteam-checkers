@@ -29,6 +29,7 @@ input{width:100%;padding:12px;border-radius:10px;border:1px solid #333;backgroun
 .bg{background:#333;padding:4px 8px;border-radius:6px;font-weight:bold;color:#00e676;user-select:all;font-size:11px}
 .ex{background:#ff5252;color:#fff;border:none;padding:5px 10px;border-radius:6px;font-weight:bold;font-size:12px}
 .st{font-size:16px;font-weight:bold;margin-bottom:10px;color:#ffd54f}
+.st.end{color:#ff5252}
 .bd{display:grid;grid-template-columns:repeat(8,1fr);width:100%;aspect-ratio:1/1;border:4px solid #333;border-radius:8px;overflow:hidden}
 .cl{display:flex;align-items:center;justify-content:center}
 .l{background:#e0c399}.d{background:#7b4b2a}
@@ -63,7 +64,7 @@ input{width:100%;padding:12px;border-radius:10px;border:1px solid #333;backgroun
 </div>
 <script>
 const K="$2a$10$HCiVfHbQ6Xos3ulpcq8UjObbt2UDTEKY04h2AuKpIjnT8TxZ0.Jdm",U="https://"+"api.jsonbin.io"+"/v3/b",D=[[-1,-1],[-1,1],[1,-1],[1,1]];
-let pub=1,bid="",col="",nk="",brd=[],trn="w",sel=null,lid="",tm=null;
+let pub=1,bid="",col="",nk="",brd=[],trn="w",sel=null,lid="",tm=null,over=0,rm=null;
 function sp(v){pub=v;document.getElementById("b1").className=v?"t a":"t";document.getElementById("b0").className=!v?"t a":"t"}
 function tp(){let e=document.getElementById("pb");e.style.display=e.style.display==="block"?"none":"block"}
 async function gl(){
@@ -94,8 +95,9 @@ function ib(){let b=Array(8).fill(0).map(()=>Array(8).fill(""));for(let r=0;r<8;
 document.getElementById("bc").onclick=async function(){
 this.innerText="Создание...";
 try{
-nk=document.getElementById("nk").value.trim()||"Игрок 1";col="w";brd=ib();trn="w";
-let r=await fetch(U,{method:"POST",headers:{"Content-Type":"application/json","X-Master-Key":K,"X-Bin-Private":"false"},body:JSON.stringify({w:nk,b:"",board:brd,turn:"w",pub:pub})}),j=await r.json();
+nk=document.getElementById("nk").value.trim()||"Игрок 1";col="w";brd=ib();trn="w";over=0;
+rm={w:nk,b:"",board:brd,turn:"w",pub:pub,left:""};
+let r=await fetch(U,{method:"POST",headers:{"Content-Type":"application/json","X-Master-Key":K,"X-Bin-Private":"false"},body:JSON.stringify(rm)}),j=await r.json();
 if(!r.ok)throw new Error(j.message||"Ошибка");bid=j.metadata.id;if(pub)await ul(bid,nk);su();
 }catch(e){alert("Ошибка: "+e.message);this.innerText="Создать комнату"}
 };
@@ -103,22 +105,37 @@ async function jn(tid){
 nk=document.getElementById("nk").value.trim()||"Игрок 2";bid=(tid||"").trim();if(!bid)return alert("Введите код!");
 try{
 let r=await fetch(U+"/"+bid+"/latest",{headers:{"X-Master-Key":K}}),j=await r.json();if(!r.ok)throw new Error("Не найдено");
-let d=j.record;if(d.b)return alert("Стол занят!");col="b";d.b=nk;
+let d=j.record;if(d.left)return alert("Комната закрыта!");if(d.b)return alert("Стол занят!");
+col="b";d.b=nk;rm=d;over=0;
 await fetch(U+"/"+bid,{method:"PUT",headers:{"Content-Type":"application/json","X-Master-Key":K},body:JSON.stringify(d)});
 if(d.pub)await ul(null);su();
 }catch(e){alert("Ошибка: "+e.message)}
 }
-function su(){document.getElementById("mn").style.display="none";document.getElementById("gm").style.display="block";document.getElementById("cd").innerText=pub?"ЛОББИ":bid;sy();tm=setInterval(sy,2000)}
+function su(){document.getElementById("mn").style.display="none";document.getElementById("gm").style.display="block";document.getElementById("cd").innerText=pub?"ЛОББИ":bid;document.getElementById("st").className="st";sy();tm=setInterval(sy,2000)}
+function sendLeave(keep){
+if(!bid||!rm||over)return;over=1;rm.left=nk;
+try{fetch(U+"/"+bid,{method:"PUT",keepalive:!!keep,headers:{"Content-Type":"application/json","X-Master-Key":K},body:JSON.stringify(rm)})}catch(e){}
+if(pub&&col==="w"&&lid&&lid!==""){
+try{fetch(U+"/"+lid,{method:"PUT",keepalive:!!keep,headers:{"Content-Type":"application/json","X-Master-Key":K},body:JSON.stringify({r:[]})})}catch(e){}
+}
+}
+window.addEventListener("pagehide",()=>sendLeave(1));
+window.addEventListener("beforeunload",()=>sendLeave(1));
 async function ex(){
-if(tm)clearInterval(tm);if(pub&&col==="w"&&bid)await ul(null);
-bid="";sel=null;document.getElementById("bc").innerText="Создать комнату";
+if(tm)clearInterval(tm);
+if(bid&&rm&&!over){over=1;rm.left=nk;try{await fetch(U+"/"+bid,{method:"PUT",headers:{"Content-Type":"application/json","X-Master-Key":K},body:JSON.stringify(rm)})}catch(e){}}
+if(pub&&col==="w"&&bid)await ul(null);
+bid="";rm=null;sel=null;over=0;document.getElementById("bc").innerText="Создать комнату";
 document.getElementById("gm").style.display="none";document.getElementById("mn").style.display="block";ld();
 }
 async function sy(){
+if(!bid||over)return;
 try{
 let r=await fetch(U+"/"+bid+"/latest",{headers:{"X-Master-Key":K}}),j=await r.json();if(!r.ok)return;
-let d=j.record;brd=d.board;trn=d.turn;document.getElementById("pl").innerText=(d.w||"Белые")+" vs "+(d.b||"Ждём...");
-document.getElementById("st").innerText=!d.b?(d.pub?"Стол в лобби, ждём соперника...":"Нажми на код и отправь другу"):(trn===col?"ВАШ ХОД":"Ход соперника...");rn();
+let d=j.record;rm=d;brd=d.board;trn=d.turn;document.getElementById("pl").innerText=(d.w||"Белые")+" vs "+(d.b||"Ждём...");
+let st=document.getElementById("st");
+if(d.left){over=1;if(tm)clearInterval(tm);st.className="st end";st.innerText="Игрок "+d.left+" вышел из комнаты. Игра окончена!";rn();return}
+st.innerText=!d.b?(d.pub?"Стол в лобби, ждём соперника...":"Нажми на код и отправь другу"):(trn===col?"ВАШ ХОД":"Ход соперника...");rn();
 }catch(e){}
 }
 function mv(r,c){
@@ -128,19 +145,19 @@ for(let[dr,dc]of D){let mr=r+dr,mc=c+dc,jr=r+dr*2,jc=c+dc*2;if(jr>=0&&jr<8&&jc>=
 return m;
 }
 async function cc(r,c){
-if(trn!==col)return;let v=brd[r][c];if(v&&v.toLowerCase()===col){sel={r,c};rn();return}
+if(over||turn!==col)return;let v=brd[r][c];if(v&&v.toLowerCase()===col){sel={r,c};rn();return}
 if(sel){
 let m=mv(sel.r,sel.c).find(x=>x.r===r&&x.c===c);
 if(m){
 let p=brd[sel.r][sel.c];brd[sel.r][sel.c]="";if(m.cap)brd[m.cap[0]][m.cap[1]]="";
 if(col==="w"&&r===0)p="W";if(col==="b"&&r===7)p="B";brd[r][c]=p;sel=null;trn=col==="w"?"b":"w";rn();
-let ps=document.getElementById("pl").innerText.split(" vs ");
-await fetch(U+"/"+bid,{method:"PUT",headers:{"Content-Type":"application/json","X-Master-Key":K},body:JSON.stringify({w:ps[0],b:ps[1]==="Ждём..."?"":ps[1],board:brd,turn:trn,pub:pub})});
+rm.board=brd;rm.turn=trn;
+await fetch(U+"/"+bid,{method:"PUT",headers:{"Content-Type":"application/json","X-Master-Key":K},body:JSON.stringify(rm)});
 }
 }
 }
 function rn(){
-let el=document.getElementById("bd");el.innerHTML="";let vm=sel?mv(sel.r,sel.c):[];
+let el=document.getElementById("bd");el.innerHTML="";let vm=(sel&&!over)?mv(sel.r,sel.c):[];
 for(let i=0;i<8;i++)for(let j=0;j<8;j++){
 let r=col==="b"?7-i:i,c=col==="b"?7-j:j,d=document.createElement("div");d.className="cl "+((r+c)%2?"d":"l");d.onclick=()=>cc(r,c);
 let v=brd[r][c];if(v){let p=document.createElement("div");p.className="pc "+(v.toLowerCase()==="w"?"w":"bk")+(v==="W"||v==="B"?" k":"")+(sel&&sel.r===r&&sel.c===c?" sl":"");d.appendChild(p)}
