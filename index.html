@@ -8,9 +8,11 @@
 *{box-sizing:border-box;margin:0;padding:0;font-family:sans-serif}
 body{background:#121212;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:16px}
 .c{background:#1e1e1e;border-radius:16px;padding:18px;width:100%;max-width:400px;text-align:center}
-.top-nav{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
-.gem{background:#2a2a2a;padding:6px 12px;border-radius:10px;font-weight:bold;color:#00e5ff;font-size:14px;border:1px solid #333}
-.sbtn{background:#ff9800;color:#000;border:none;padding:6px 12px;border-radius:10px;font-weight:bold;font-size:13px}
+.top-nav{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:6px}
+.gem{background:#2a2a2a;padding:6px 10px;border-radius:10px;font-weight:bold;color:#00e5ff;font-size:13px;border:1px solid #333}
+.vbtn{background:#2a2a2a;color:#ccc;border:1px solid #444;padding:6px 8px;border-radius:10px;font-size:11px;font-weight:bold}
+.vbtn.on{border-color:#00e676;color:#00e676}
+.sbtn{background:#ff9800;color:#000;border:none;padding:6px 10px;border-radius:10px;font-weight:bold;font-size:13px}
 h1{font-size:24px;margin-bottom:4px;color:#00e676}
 .s{font-size:13px;color:#888;margin-bottom:12px}
 input{width:100%;padding:12px;border-radius:10px;border:1px solid #333;background:#2a2a2a;color:#fff;font-size:16px;margin-bottom:10px;text-align:center}
@@ -53,7 +55,7 @@ input{width:100%;padding:12px;border-radius:10px;border:1px solid #333;backgroun
 </head>
 <body>
 <div class="c" id="mn">
-<div class="top-nav"><div class="gem">💎 <span id="gmCnt">50</span></div><button class="sbtn" onclick="openShop()">🛒 Магазин</button></div>
+<div class="top-nav"><div class="gem">💎 <span id="gmCnt">50</span></div><button class="vbtn on" id="vBtn" onclick="togView()">👁 Чужие: ВКЛ</button><button class="sbtn" onclick="openShop()">🛒 Магазин</button></div>
 <h1>ШАШКИ TAYTEAM</h1>
 <div class="s">Онлайн-арена без регистрации</div>
 <input id="nk" placeholder="Введите ваш ник" maxlength="16">
@@ -83,8 +85,12 @@ input{width:100%;padding:12px;border-radius:10px;border:1px solid #333;backgroun
 const K="$2a$10$HCiVfHbQ6Xos3ulpcq8UjObbt2UDTEKY04h2AuKpIjnT8TxZ0.Jdm",U="https://"+"api.jsonbin.io"+"/v3/b",D=[[-1,-1],[-1,1],[1,-1],[1,1]];
 const BN=["Артём","Димон","Макс_77","Лёха","Тимур","Влад_pro","Саня","Кирилл","Роман_V","Егор","Никита","Денис_99","Илья","Костя","Руслан"];
 const SKINS=[{id:"",n:"Классика",p:0},{id:"sk-red",n:"Рубиновые (Красные)",p:40},{id:"sk-grn",n:"Изумрудные (Зелёные)",p:60},{id:"sk-blu",n:"Неоновые (Синие)",p:100},{id:"sk-gld",n:"Золотые",p:150}];
-let pub=1,bid="",col="",nk="",brd=[],trn="w",sel=null,lid="",tm=null,over=0,rm=null,isBot=0,bNick="";
+let pub=1,bid="",col="",nk="",brd=[],trn="w",sel=null,lid="",tm=null,over=0,rm=null,isBot=0,bNick="",oppSkin="";
 let gems=parseInt(localStorage.getItem("tt_gems")||"50"),owned=JSON.parse(localStorage.getItem("tt_own")||'["",""]'),eqSkin=localStorage.getItem("tt_sk")||"";
+let showOpp=localStorage.getItem("tt_v")!=="0";
+function updViewBtn(){let b=document.getElementById("vBtn");b.className=showOpp?"vbtn on":"vbtn";b.innerText=showOpp?"👁 Чужие: ВКЛ":"👁 Чужие: ВЫКЛ"}
+function togView(){showOpp=!showOpp;localStorage.setItem("tt_v",showOpp?"1":"0");updViewBtn()}
+updViewBtn();
 function updGems(add){gems+=add;localStorage.setItem("tt_gems",gems);document.getElementById("gmCnt").innerText=gems;document.getElementById("gmCnt2").innerText=gems}
 updGems(0);
 function openShop(){document.getElementById("mn").style.display="none";document.getElementById("sh").style.display="block";renderShop()}
@@ -151,8 +157,8 @@ function ib(){let b=Array(8).fill(0).map(()=>Array(8).fill(""));for(let r=0;r<8;
 document.getElementById("bc").onclick=async function(){
 this.innerText="Создание...";
 try{
-nk=document.getElementById("nk").value.trim()||"Игрок 1";col="w";brd=ib();trn="w";over=0;isBot=0;
-rm={w:nk,b:"",board:brd,turn:"w",pub:pub,left:""};
+nk=document.getElementById("nk").value.trim()||"Игрок 1";col="w";brd=ib();trn="w";over=0;isBot=0;oppSkin="";
+rm={w:nk,b:"",ws:eqSkin,bs:"",board:brd,turn:"w",pub:pub,left:""};
 let r=await fetch(U,{method:"POST",headers:{"Content-Type":"application/json","X-Master-Key":K,"X-Bin-Private":"false"},body:JSON.stringify(rm)}),j=await r.json();
 if(!r.ok)throw new Error(j.message||"Ошибка");bid=j.metadata.id;if(pub)await ul(bid,nk);su();
 }catch(e){alert("Ошибка: "+e.message);this.innerText="Создать комнату"}
@@ -160,15 +166,16 @@ if(!r.ok)throw new Error(j.message||"Ошибка");bid=j.metadata.id;if(pub)awa
 async function jn(tid){
 nk=document.getElementById("nk").value.trim()||"Игрок 2";let t=(tid||"").trim();if(!t)return alert("Введите код!");
 if(t.startsWith("BOT_")){
-let pts=t.split("_"),bId=pts[0]+"_"+pts[1];
+let pts=t.split("_"),bId=pts[0]+"_"+pts[1],k=parseInt(pts[1]||"0");
 isBot=1;bNick=pts.slice(2).join("_");bid="BOT";col="w";brd=ib();trn="w";over=0;
+oppSkin=(k%3===0)?SKINS[(k%4)+1].id:"";
 localStorage.setItem("tt_tb",bId);ul(null,null,bId);su();return;
 }
 isBot=0;bid=t;
 try{
 let r=await fetch(U+"/"+bid+"/latest",{headers:{"X-Master-Key":K}}),j=await r.json();if(!r.ok)throw new Error("Не найдено");
 let d=j.record;if(d.left)return alert("Комната закрыта!");if(d.b)return alert("Стол занят!");
-col="b";d.b=nk;rm=d;over=0;
+col="b";d.b=nk;d.bs=eqSkin;oppSkin=d.ws||"";rm=d;over=0;
 await fetch(U+"/"+bid,{method:"PUT",headers:{"Content-Type":"application/json","X-Master-Key":K},body:JSON.stringify(d)});
 if(d.pub)await ul(null);su();
 }catch(e){alert("Ошибка: "+e.message)}
@@ -192,7 +199,7 @@ async function ex(){
 if(tm)clearInterval(tm);
 if(!isBot&&bid&&rm&&!over){over=1;rm.left=nk;try{await fetch(U+"/"+bid,{method:"PUT",headers:{"Content-Type":"application/json","X-Master-Key":K},body:JSON.stringify(rm)})}catch(e){}}
 if(!isBot&&pub&&col==="w"&&bid)await ul(null);
-bid="";rm=null;sel=null;over=0;isBot=0;document.getElementById("bc").innerText="Создать комнату";
+bid="";rm=null;sel=null;over=0;isBot=0;oppSkin="";document.getElementById("bc").innerText="Создать комнату";
 document.getElementById("gm").style.display="none";document.getElementById("mn").style.display="block";ld(0);
 }
 function finishWin(msg){
@@ -204,7 +211,9 @@ async function sy(){
 if(!bid||over||isBot)return;
 try{
 let r=await fetch(U+"/"+bid+"/latest",{headers:{"X-Master-Key":K}}),j=await r.json();if(!r.ok)return;
-let d=j.record;rm=d;brd=d.board;trn=d.turn;document.getElementById("pl").innerText=(d.w||"Белые")+" vs "+(d.b||"Ждём...");
+let d=j.record;rm=d;brd=d.board;trn=d.turn;
+oppSkin=(col==="w")?(d.bs||""):(d.ws||"");
+document.getElementById("pl").innerText=(d.w||"Белые")+" vs "+(d.b||"Ждём...");
 let st=document.getElementById("st");
 if(d.left){over=1;if(tm)clearInterval(tm);st.className="st end";st.innerText="Игрок "+d.left+" вышел из комнаты. Игра окончена!";rn();setTimeout(ex,3000);return}
 if(d.b&&!hasAnyMove(col)){over=1;if(tm)clearInterval(tm);st.className="st end";st.innerText="Вы проиграли!";rn();setTimeout(ex,3000);return}
@@ -270,7 +279,9 @@ let el=document.getElementById("bd");el.innerHTML="";let vm=(sel&&!over)?mv(sel.
 for(let i=0;i<8;i++)for(let j=0;j<8;j++){
 let r=col==="b"?7-i:i,c=col==="b"?7-j:j,d=document.createElement("div");d.className="cl "+((r+c)%2?"d":"l");d.onclick=()=>cc(r,c);
 let v=brd[r][c];if(v){
-let isMy=v.toLowerCase()===col,cls="pc "+(isMy&&eqSkin?eqSkin:(v.toLowerCase()==="w"?"w":"bk"));
+let isMy=v.toLowerCase()===col,defCls=(v.toLowerCase()==="w"?"w":"bk");
+let useSkin=isMy?eqSkin:((showOpp&&oppSkin&&oppSkin!==eqSkin)?oppSkin:"");
+let cls="pc "+(useSkin?useSkin:defCls);
 let p=document.createElement("div");p.className=cls+(v==="W"||v==="B"?" k":"")+(sel&&sel.r===r&&sel.c===c?" sl":"");d.appendChild(p);
 }else if(vm.some(x=>x.r===r&&x.c===c)){let h=document.createElement("div");h.className="ht";d.appendChild(h)}
 el.appendChild(d);
