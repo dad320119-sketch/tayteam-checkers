@@ -112,62 +112,6 @@ input{width:100%;padding:11px;border-radius:10px;border:1px solid #333;backgroun
 <div class="ebar"><button class="ebtn" onclick="togEm()">💬 Эмодзи</button></div>
 <div class="epop" id="epop"><div class="erow" id="eicos"></div><div class="ephr" id="ephrs"></div></div>
 </div>
-<script>
-const K="$2a$10$HCiVfHbQ6Xos3ulpcq8UjObbt2UDTEKY04h2AuKpIjnT8TxZ0.Jdm",U="https://"+"api.jsonbin.io"+"/v3/b",D=[[-1,-1],[-1,1],[1,-1],[1,1]];
-const BN=["Артём","Димон","Макс_77","Лёха","Тимур","Влад_pro","Саня","Кирилл","Роман_V","Егор","Никита","Денис_99","Илья","Костя","Руслан"];
-const SK_P=[{id:"",n:"Классика",p:0},{id:"sk-red",n:"Рубиновые",p:60},{id:"sk-grn",n:"Изумрудные",p:90},{id:"sk-blu",n:"Неоновые",p:140},{id:"sk-gld",n:"Золотые",p:220}];
-const SK_B=[{id:"",n:"Классика (Дерево)",p:0},{id:"b-neo",n:"Киберпанк (Неон)",p:120},{id:"b-mrb",n:"Белый Мрамор",p:180},{id:"b-for",n:"Изумрудный лес",p:250}];
-const SK_E=[{id:"e0",n:"Базовый набор",p:0,ic:["😂","😭","😡","😎","👏"],ph:["Привет!","Хороший ход!","Удачи!"]},{id:"e1",n:"Пак «Азарт»",p:100,ic:["🔥","💀","🤯"],ph:["Вот это поворот!","Попался!"]},{id:"e2",n:"Пак «Король»",p:170,ic:["👑","🍷","⚡"],ph:["Сдавайся!","Мастер-класс!"]}];
-let pub=1,bid="",col="",nk="",brd=[],trn="w",sel=null,chain=null,lid="",tm=null,clk=null,over=0,rm=null,isBot=0,bNick="",oppNick="",oppSkin="",lastSnap="",lastEm=0,wasMyTurn=0,sTab=0;
-let mEnd=0,tEnd=0,afkW=0,afkB=0,baseSt="";
-let gems=parseInt(localStorage.getItem("tt_gems")||"50"),wins=parseInt(localStorage.getItem("tt_wins")||"0");
-let ownP=JSON.parse(localStorage.getItem("tt_op")||'["",""]'),eqP=localStorage.getItem("tt_ep")||"";
-let ownB=JSON.parse(localStorage.getItem("tt_ob")||'["",""]'),eqB=localStorage.getItem("tt_eb")||"";
-let ownE=JSON.parse(localStorage.getItem("tt_oe")||'["e0"]');
-let showOpp=localStorage.getItem("tt_v")!=="0";
-function rnd(a,b){return a+Math.floor(Math.random()*(b-a+1))}
-function getRank(w){return w>=40?"Легенда TayTeam":w>=25?"Мастер":w>=15?"Стратег":w>=8?"Боец":w>=3?"Ученик":"Новичок"}
-function vib(ms){try{if(navigator.vibrate)navigator.vibrate(ms)}catch(e){}}
-function snd(t){try{let c=new(window.AudioContext||window.webkitAudioContext)(),o=c.createOscillator(),g=c.createGain();o.connect(g);g.connect(c.destination);o.frequency.value=t===1?520:t===2?780:320;g.gain.setValueAtTime(0.08,c.currentTime);g.gain.exponentialRampToValueAtTime(0.001,c.currentTime+0.15);o.start();o.stop(c.currentTime+0.15)}catch(e){}}
-let savedN=localStorage.getItem("tt_nick")||"";
-if(savedN)document.getElementById("nk").value=savedN;
-function saveNick(){let v=document.getElementById("nk").value.trim();if(v)localStorage.setItem("tt_nick",v)}
-function updUI(){
-localStorage.setItem("tt_gems",gems);localStorage.setItem("tt_wins",wins);
-document.getElementById("g1").innerText=gems;document.getElementById("g2").innerText=gems;
-document.getElementById("myRank").innerText="Звание: "+getRank(wins)+" ("+wins+" побед)";
-let b=document.getElementById("vBtn");b.className=showOpp?"nbtn on":"nbtn";b.innerText=showOpp?"👁 Чужие":"👁 Скрыты";
-let lastB=parseInt(localStorage.getItem("tt_bon")||"0"),bb=document.getElementById("bonBtn");
-bb.innerText=(Date.now()-lastB>=86400000)?"🎁 Бонус":"⏳ 24ч";
-}
-updUI();
-function claimBon(){
-let lastB=parseInt(localStorage.getItem("tt_bon")||"0");
-if(Date.now()-lastB<86400000)return alert("Бонус уже получен! Возвращайся через 24 часа.");
-let g=rnd(10,15);gems+=g;localStorage.setItem("tt_bon",Date.now());updUI();snd(2);vib([40,40,80]);
-alert("Ежедневный бонус TayTeam: +"+g+" 💎!");
-}
-function togView(){showOpp=!showOpp;localStorage.setItem("tt_v",showOpp?"1":"0");updUI()}
-function closeSub(){document.getElementById("sh").style.display="none";document.getElementById("ldp").style.display="none";document.getElementById("mn").style.display="block"}
-function openShop(){document.getElementById("mn").style.display="none";document.getElementById("sh").style.display="block";setTab(0)}
-function setTab(t){
-sTab=t;[0,1,2].forEach(i=>document.getElementById("tb"+i).className=i===t?"tab a":"tab");
-let el=document.getElementById("slist");el.innerHTML="";
-let arr=t===0?SK_P:t===1?SK_B:SK_E,ow=t===0?ownP:t===1?ownB:ownE,eq=t===0?eqP:t===1?eqB:"";
-arr.forEach(s=>{
-let has=ow.includes(s.id),on=(t<2&&eq===s.id)||(t===2&&has),d=document.createElement("div");d.className="si";
-let btn=on?'<button class="sb on">'+(t===2?'Куплено':'Надето')+'</button>':(has?'<button class="sb eq" onclick="eqItem('+t+',\''+s.id+'\')">Надеть</button>':'<button class="sb buy" onclick="buyItem('+t+',\''+s.id+'\','+s.p+')">'+s.p+' 💎</button>');
-d.innerHTML='<span>'+s.n+'</span>'+btn;el.appendChild(d);
-});
-}
-function buyItem(t,id,p){
-if(gems<p)return alert("Не хватает кристаллов!");gems-=p;
-if(t===0){ownP.push(id);localStorage.setItem("tt_op",JSON.stringify(ownP));eqItem(0,id)}
-else if(t===1){ownB.push(id);localStorage.setItem("tt_ob",JSON.stringify(ownB));eqItem(1,id)}
-else{ownE.push(id);localStorage.setItem("tt_oe",JSON.stringify(ownE));setTab(2)}
-updUI();snd(2);
-}
-function eqItem(t,id){if(t===0){eqP=id;localStorage.setItem("tt_ep",id)}else{eqB=id;localStorage.setItem("tt_eb",id)}setTab(t)}
 function buildEmotes(){
 let ic=document.getElementById("eicos"),ph=document.getElementById("ephrs");ic.innerHTML="";ph.innerHTML="";
 SK_E.forEach(p=>{if(ownE.includes(p.id)){
