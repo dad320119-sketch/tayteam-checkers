@@ -79,6 +79,108 @@ input{width:100%;padding:12px;border-radius:10px;border:1px solid #333;backgroun
 <div class="st" id="st">Подключение...</div>
 <div class="bd" id="bd"></div>
 </div>
+<script>
+const K="$2a$10$HCiVfHbQ6Xos3ulpcq8UjObbt2UDTEKY04h2AuKpIjnT8TxZ0.Jdm",U="https://"+"api.jsonbin.io"+"/v3/b",D=[[-1,-1],[-1,1],[1,-1],[1,1]];
+const BN=["Артём","Димон","Макс_77","Лёха","Тимур","Влад_pro","Саня","Кирилл","Роман_V","Егор","Никита","Денис_99","Илья","Костя","Руслан"];
+const SKINS=[{id:"",n:"Классика",p:0},{id:"sk-red",n:"Рубиновые (Красные)",p:40},{id:"sk-grn",n:"Изумрудные (Зелёные)",p:60},{id:"sk-blu",n:"Неоновые (Синие)",p:100},{id:"sk-gld",n:"Золотые",p:150}];
+let pub=1,bid="",col="",nk="",brd=[],trn="w",sel=null,lid="",tm=null,over=0,rm=null,isBot=0,bNick="";
+let gems=parseInt(localStorage.getItem("tt_gems")||"50"),owned=JSON.parse(localStorage.getItem("tt_own")||'["",""]'),eqSkin=localStorage.getItem("tt_sk")||"";
+function updGems(add){gems+=add;localStorage.setItem("tt_gems",gems);document.getElementById("gmCnt").innerText=gems;document.getElementById("gmCnt2").innerText=gems}
+updGems(0);
+function openShop(){document.getElementById("mn").style.display="none";document.getElementById("sh").style.display="block";renderShop()}
+function closeShop(){document.getElementById("sh").style.display="none";document.getElementById("mn").style.display="block"}
+function renderShop(){
+let el=document.getElementById("slist");el.innerHTML="";
+SKINS.forEach(s=>{
+let has=owned.includes(s.id),on=eqSkin===s.id,d=document.createElement("div");d.className="si";
+let btn=on?'<button class="sb on">Надето</button>':(has?'<button class="sb eq" onclick="setSkin(\''+s.id+'\')">Надеть</button>':'<button class="sb buy" onclick="buySkin(\''+s.id+'\','+s.p+')">'+s.p+' 💎</button>');
+d.innerHTML='<span>'+s.n+'</span>'+btn;el.appendChild(d);
+});
+}
+function buySkin(id,p){if(gems<p)return alert("Не хватает кристаллов! Побеждай в матчах (+25 💎)");updGems(-p);owned.push(id);localStorage.setItem("tt_own",JSON.stringify(owned));setSkin(id)}
+function setSkin(id){eqSkin=id;localStorage.setItem("tt_sk",id);renderShop()}
+function sp(v){pub=v;document.getElementById("b1").className=v?"t a":"t";document.getElementById("b0").className=!v?"t a":"t"}
+function tp(){let e=document.getElementById("pb");e.style.display=e.style.display==="block"?"none":"block"}
+function botState(){
+let now=Date.now(),st=JSON.parse(localStorage.getItem("tt_bot")||"null");
+if(!st||now>=st.end){
+let nm=BN[Math.floor(Math.random()*BN.length)],off=(459+Math.floor(Math.random()*142))*1000;
+st={on:now+100000,end:now+100000+off,n:nm};localStorage.setItem("tt_bot",JSON.stringify(st));
+}
+return now<st.on?{show:1,n:st.n}:{show:0};
+}
+async function gl(){
+if(lid)return lid;let s=localStorage.getItem("tt_l");if(s){lid=s;return lid}
+let r=await fetch("https://"+"api.jsonbin.io"+"/v3/c/uncategorized/bins",{headers:{"X-Master-Key":K}}),l=await r.json();
+if(Array.isArray(l)){let f=l.find(x=>x.snippetMeta&&x.snippetMeta.name==="TT_LOBBY");if(f){lid=f.record;localStorage.setItem("tt_l",lid);return lid}}
+let c=await fetch(U,{method:"POST",headers:{"Content-Type":"application/json","X-Master-Key":K,"X-Bin-Name":"TT_LOBBY","X-Bin-Private":"false"},body:JSON.stringify({r:[]})}),j=await c.json();
+lid=j.metadata.id;localStorage.setItem("tt_l",lid);return lid;
+}
+async function ld(){
+let el=document.getElementById("ll"),act=[];
+try{
+let id=await gl(),r=await fetch(U+"/"+id+"/latest",{headers:{"X-Master-Key":K}}),j=await r.json();
+act=((j.record&&j.record.r)||[]).filter(x=>(Date.now()-x.t)<18e5);
+}catch(e){}
+let bs=botState();
+if(bs.show)act.push({i:"BOT_"+bs.n,h:bs.n});
+if(!act.length){el.innerHTML='<div class="em">Лобби: сейчас активных нет</div>';return}
+el.innerHTML="";act.forEach(x=>{
+let d=document.createElement("div");d.className="ri";
+d.innerHTML='<span>'+x.h+'</span><button class="jm" onclick="jn(\''+x.i+'\')">Играть</button>';
+el.appendChild(d);
+});
+}
+setInterval(()=>{if(document.getElementById("mn").style.display!=="none")ld()},5000);
+async function ul(aid,h){
+try{
+let id=await gl(),r=await fetch(U+"/"+id+"/latest",{headers:{"X-Master-Key":K}}),j=await r.json();
+let rms=((j.record&&j.record.r)||[]).filter(x=>(Date.now()-x.t)<18e5&&x.i!==bid);
+if(aid)rms.unshift({i:aid,h:h,t:Date.now()});
+await fetch(U+"/"+id,{method:"PUT",headers:{"Content-Type":"application/json","X-Master-Key":K},body:JSON.stringify({r:rms})});
+}catch(e){}
+}
+function ib(){let b=Array(8).fill(0).map(()=>Array(8).fill(""));for(let r=0;r<8;r++)for(let c=0;c<8;c++)if((r+c)%2){if(r<3)b[r][c]="b";if(r>4)b[r][c]="w"}return b}
+document.getElementById("bc").onclick=async function(){
+this.innerText="Создание...";
+try{
+nk=document.getElementById("nk").value.trim()||"Игрок 1";col="w";brd=ib();trn="w";over=0;isBot=0;
+rm={w:nk,b:"",board:brd,turn:"w",pub:pub,left:""};
+let r=await fetch(U,{method:"POST",headers:{"Content-Type":"application/json","X-Master-Key":K,"X-Bin-Private":"false"},body:JSON.stringify(rm)}),j=await r.json();
+if(!r.ok)throw new Error(j.message||"Ошибка");bid=j.metadata.id;if(pub)await ul(bid,nk);su();
+}catch(e){alert("Ошибка: "+e.message);this.innerText="Создать комнату"}
+};
+async function jn(tid){
+nk=document.getElementById("nk").value.trim()||"Игрок 2";let t=(tid||"").trim();if(!t)return alert("Введите код!");
+if(t.startsWith("BOT_")){
+isBot=1;bNick=t.slice(4);bid="BOT";col="w";brd=ib();trn="w";over=0;
+let st=JSON.parse(localStorage.getItem("tt_bot")||"{}");st.on=0;localStorage.setItem("tt_bot",JSON.stringify(st));
+su();return;
+}
+isBot=0;bid=t;
+try{
+let r=await fetch(U+"/"+bid+"/latest",{headers:{"X-Master-Key":K}}),j=await r.json();if(!r.ok)throw new Error("Не найдено");
+let d=j.record;if(d.left)return alert("Комната закрыта!");if(d.b)return alert("Стол занят!");
+col="b";d.b=nk;rm=d;over=0;
+await fetch(U+"/"+bid,{method:"PUT",headers:{"Content-Type":"application/json","X-Master-Key":K},body:JSON.stringify(d)});
+if(d.pub)await ul(null);su();
+}catch(e){alert("Ошибка: "+e.message)}
+}
+function su(){
+document.getElementById("mn").style.display="none";document.getElementById("gm").style.display="block";
+document.getElementById("cd").innerText=isBot?"ЛОББИ":(pub?"ЛОББИ":bid);document.getElementById("st").className="st";
+if(isBot){document.getElementById("pl").innerText=nk+" vs "+bNick;document.getElementById("st").innerText="ВАШ ХОД";rn()}
+else{sy();tm=setInterval(sy,2000)}
+}
+function sendLeave(keep){
+if(!bid||!rm||over||isBot)return;over=1;rm.left=nk;
+try{fetch(U+"/"+bid,{method:"PUT",keepalive:!!keep,headers:{"Content-Type":"application/json","X-Master-Key":K},body:JSON.stringify(rm)})}catch(e){}
+if(pub&&col==="w"&&lid&&lid!==""){
+try{fetch(U+"/"+lid,{method:"PUT",keepalive:!!keep,headers:{"Content-Type":"application/json","X-Master-Key":K},body:JSON.stringify({r:[]})})}catch(e){}
+}
+}
+window.addEventListener("pagehide",()=>sendLeave(1));
+window.addEventListener("beforeunload",()=>sendLeave(1));
 async function ex(){
 if(tm)clearInterval(tm);
 if(!isBot&&bid&&rm&&!over){over=1;rm.left=nk;try{await fetch(U+"/"+bid,{method:"PUT",headers:{"Content-Type":"application/json","X-Master-Key":K},body:JSON.stringify(rm)})}catch(e){}}
